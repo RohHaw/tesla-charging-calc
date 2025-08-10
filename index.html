@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tesla Charging Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md">
+        <h1 class="text-2xl font-bold text-gray-800 mb-4 text-center">Tesla Charging Calculator</h1>
+        <p class="text-gray-600 text-sm mb-6 text-center">Calculate your Tesla's battery percentage after charging (75 kWh battery, 2.2 kW rate).</p>
+        
+        <div class="space-y-4">
+            <div>
+                <label for="currentPercentage" class="block text-sm font-medium text-gray-700">Current Battery Percentage (0-100)</label>
+                <input type="number" id="currentPercentage" min="0" max="100" step="1" required
+                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 p-2">
+            </div>
+            
+            <div>
+                <label for="startTime" class="block text-sm font-medium text-gray-700">Start Time</label>
+                <input type="time" id="startTime" required
+                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 p-2">
+            </div>
+            
+            <div>
+                <label for="endTime" class="block text-sm font-medium text-gray-700">End Time</label>
+                <input type="time" id="endTime" required
+                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 p-2">
+            </div>
+            
+            <button onclick="calculate()"
+                    class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition duration-200 font-medium">
+                Calculate
+            </button>
+            
+            <div id="result" class="text-center text-lg font-semibold text-gray-800 mt-4"></div>
+        </div>
+    </div>
+
+    <script>
+        function calculate() {
+            const currentPercentage = parseInt(document.getElementById('currentPercentage').value);
+            const startTimeStr = document.getElementById('startTime').value;
+            const endTimeStr = document.getElementById('endTime').value;
+            
+            if (isNaN(currentPercentage) || !startTimeStr || !endTimeStr) {
+                alert('Please fill in all fields correctly.');
+                return;
+            }
+            
+            // Parse time strings (e.g., "22:00" -> hours and minutes)
+            const [startHours, startMinutes] = startTimeStr.split(':').map(Number);
+            const [endHours, endMinutes] = endTimeStr.split(':').map(Number);
+            
+            // Convert to minutes for easier calculation
+            let startTotalMinutes = startHours * 60 + startMinutes;
+            let endTotalMinutes = endHours * 60 + endMinutes;
+            
+            // Handle overnight charging (e.g., 22:00 to 07:00)
+            let timeDiffMinutes;
+            if (endTotalMinutes >= startTotalMinutes) {
+                timeDiffMinutes = endTotalMinutes - startTotalMinutes;
+            } else {
+                // Add 24 hours (1440 minutes) if end time is on the next day
+                timeDiffMinutes = (endTotalMinutes + 1440) - startTotalMinutes;
+            }
+            
+            const timeDiffHours = timeDiffMinutes / 60;
+            
+            const batteryCapacityKWh = 75;
+            const chargingPowerKW = 2.2;
+            
+            // Calculate hours needed to reach 100%
+            const percentageToFull = 100 - currentPercentage;
+            const energyToFullKWh = (percentageToFull / 100) * batteryCapacityKWh;
+            const hoursToFull = energyToFullKWh / chargingPowerKW;
+            
+            if (hoursToFull <= timeDiffHours) {
+                // Battery reaches 100% before end time
+                const minutesToFull = hoursToFull * 60;
+                let finishTotalMinutes = startTotalMinutes + minutesToFull;
+                let daysAdded = 0;
+                
+                // Handle crossing midnight
+                if (finishTotalMinutes >= 1440) {
+                    daysAdded = Math.floor(finishTotalMinutes / 1440);
+                    finishTotalMinutes = finishTotalMinutes % 1440;
+                }
+                
+                const finishHours = Math.floor(finishTotalMinutes / 60);
+                const finishMinutes = Math.round(finishTotalMinutes % 60);
+                const formattedTime = `${finishHours.toString().padStart(2, '0')}:${finishMinutes.toString().padStart(2, '0')}`;
+                const dayText = daysAdded > 0 ? ` (+${daysAdded} day${daysAdded > 1 ? 's' : ''})` : '';
+                
+                document.getElementById('result').innerHTML = `Battery will reach 100% at ${formattedTime}${dayText}`;
+            } else {
+                // Battery doesn't reach 100% by end time
+                const energyAddedKWh = chargingPowerKW * timeDiffHours;
+                const percentageAdded = (energyAddedKWh / batteryCapacityKWh) * 100;
+                const endPercentage = Math.min(currentPercentage + percentageAdded, 100);
+                
+                document.getElementById('result').innerHTML = `Estimated end battery percentage: ${Math.round(endPercentage)}%`;
+            }
+        }
+    </script>
+</body>
+</html>
